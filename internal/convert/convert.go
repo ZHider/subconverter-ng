@@ -14,6 +14,7 @@ import (
 	"github.com/Jungley8/subconverter-ng/internal/emoji"
 	"github.com/Jungley8/subconverter-ng/internal/extconfig"
 	"github.com/Jungley8/subconverter-ng/internal/generator"
+	"github.com/Jungley8/subconverter-ng/internal/localfile"
 	"github.com/Jungley8/subconverter-ng/internal/matcher"
 	"github.com/Jungley8/subconverter-ng/internal/parser"
 	"github.com/Jungley8/subconverter-ng/internal/proxy"
@@ -60,6 +61,26 @@ type MetaFetcher interface {
 	GetWithMeta(ctx context.Context, url string) ([]byte, http.Header, error)
 }
 
+// externalConfigFetcher is used only for the external INI config and the
+// resources it references (rulesets and clash_rule_base). http(s) resources
+// keep using the regular remote fetcher; every other target is resolved and
+// read as a local file confined to the current working-directory tree.
+type externalConfigFetcher struct {
+	remote Fetcher
+}
+
+func (f externalConfigFetcher) Get(ctx context.Context, target string) ([]byte, error) {
+	target = strings.TrimSpace(target)
+	if localfile.IsHTTPURL(target) || target == "-" {
+		return f.remote.Get(ctx, target)
+	}
+	data, err := localfile.Read(target)
+	if err != nil {
+		return nil, fmt.Errorf("read file %s: %w", target, err)
+	}
+	return data, nil
+}
+
 // getWithMeta calls f.GetWithMeta when available, else plain Get with nil headers.
 func getWithMeta(ctx context.Context, f Fetcher, url string) ([]byte, http.Header, error) {
 	if mf, ok := f.(MetaFetcher); ok {
@@ -73,7 +94,7 @@ func getWithMeta(ctx context.Context, f Fetcher, url string) ([]byte, http.Heade
 type Request struct {
 	Target    string   // currently only "clash"
 	SubURLs   []string // subscription URLs (the &url= param, split on |)
-	ConfigURL string   // external INI config (the &config= param)
+	ConfigURL string   // external INI config http(s) URL or local path (the &config= param)
 
 	// Template, when non-empty, is an http(s) URL to a sing-box JSON template.
 	// The nodes are rendered into that template instead of a bare config.
@@ -168,9 +189,10 @@ func Run(ctx context.Context, f Fetcher, req Request) ([]byte, *Diagnostics, err
 		return nil, nil, badRequest("no subscription url provided")
 	}
 
+	configResources := externalConfigFetcher{remote: f}
 	var cfg *extconfig.Config
 	if req.ConfigURL != "" {
-		data, err := f.Get(ctx, req.ConfigURL)
+		data, err := configResources.Get(ctx, req.ConfigURL)
 		if err != nil {
 			return nil, nil, fmt.Errorf("fetch external config: %w", err)
 		}
@@ -243,7 +265,7 @@ func Run(ctx context.Context, f Fetcher, req Request) ([]byte, *Diagnostics, err
 			gen.ProviderExclude = req.ExcludeRemarks[0].Pattern()
 			cfg.ExcludeRemarks = []*matcher.Matcher{client}
 		}
-		result, err := generator.GenerateClashProvider(ctx, localNodes, cfg, f, gen)
+		result, err := generator.GenerateClashProvider(ctx, localNodes, cfg, configResources, gen)
 		if err != nil {
 			return nil, nil, renderError(err)
 		}
@@ -296,7 +318,7 @@ func Run(ctx context.Context, f Fetcher, req Request) ([]byte, *Diagnostics, err
 		return result.Output, diagnosticsFor(result, skipped, userinfo), nil
 	}
 
-	result, err := render(ctx, name, nodes, cfg, f, gen)
+	result, err := render(ctx, name, nodes, cfg, configResources, gen)
 	if err != nil {
 		// The subscription parsed fine; this target just cannot encode any of
 		// it. That is the same user-facing situation as an empty subscription.

@@ -80,7 +80,7 @@ sing-box 协议能力表（best-effort，依据 sing-box 官方 release notes）
 |---|---|---|
 | `target` | 输出目标（见上表），缺省 `clash` | :material-check: |
 | `url` | 订阅链接，多个用 `\|` 分隔（必填）；也支持直接粘贴节点链接（如 `vless://…`、`ss://…`），单个或多个节点可不用订阅直接转换 | :material-check: |
-| `config` | 外部 INI 配置 URL（分组与规则来源）；省略时用服务端 `default_config_url`（若未配置则无分组无规则） | :material-check: |
+| `config` | 外部 INI 配置的 http(s) URL 或本地文件路径（分组与规则来源）；省略时用服务端 `default_config_url`（若未配置则无分组无规则） | :material-check: |
 | `include` | **节点名白名单正则**：仅保留名字匹配的节点（别名 `include_remarks`）。设置后**覆盖**外部 INI 的 `include_remarks`；留空不覆盖。正则按**单条**解析，多条件写在同一个正则里（如 `(?i)(港\|HK)`） | :material-check: |
 | `exclude` | **节点名黑名单正则**：剔除名字匹配的节点（别名 `exclude_remarks`）。设置后**覆盖**外部 INI 的 `exclude_remarks`；留空不覆盖。示例：`(?i)(弃用)\|(更新)\|(到期)\|(流量)\|(套餐)\|(官网)` | :material-check: |
 | `template` | 用远程 sing-box JSON 模板渲染**完整配置**：值为 http(s) URL，节点与 `NotesName` 分组自动注入；指定后 target 固定为 `singbox`（扩展参数） | :material-check: |
@@ -99,6 +99,9 @@ sing-box 协议能力表（best-effort，依据 sing-box 官方 release notes）
 | `nocache` | `1` 时绕过本次请求的 TTL 缓存，强制重新抓取 | :material-check: |
 | `flushcache` | `1` 时先清空整个共享缓存再处理本次请求（另有 `GET /flushcache` 端点） | :material-check: |
 | `check` | `true` 时不返回配置，改返回本次转换的 **JSON 诊断报告**（见下） | :material-check: |
+
+!!! note "外部配置与本地文件"
+    `config` 的值不是 http(s) URL 时按本地文件路径读取。`default_config_url`、`config_presets`，以及外部 INI 中的 `ruleset=` 外部规则列表和 `clash_rule_base=` 也可以使用同样的本地路径写法。相对路径以 subconverter-ng 进程的当前工作目录为基准。文件会先解析为规范化路径（包括符号链接），最终目标必须位于当前工作目录或其子目录中；尝试读取目录外的文件或指向目录外的符号链接会被拒绝。
 
 ## 节点处理参数（部分 target 有效）
 

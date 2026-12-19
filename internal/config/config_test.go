@@ -77,6 +77,18 @@ func TestDefaultConfigURLFromFileAndEnv(t *testing.T) {
 	}
 }
 
+func TestLocalConfigPathsPassValidation(t *testing.T) {
+	cfg := Default()
+	cfg.DefaultConfigURL = "configs/default.ini"
+	cfg.ConfigPresets = []ConfigPreset{
+		{Name: "Local relative", URL: "presets/acl4ssr.ini"},
+		{Name: "Local absolute", URL: filepath.Join(t.TempDir(), "acl4ssr.ini")},
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("local config paths should pass validation: %v", err)
+	}
+}
+
 func TestRateLimitDefaultsBackfilled(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "app.yaml")

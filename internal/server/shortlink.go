@@ -18,6 +18,7 @@ import (
 	"github.com/Jungley8/subconverter-ng/internal/convert"
 	"github.com/Jungley8/subconverter-ng/internal/fetch"
 	"github.com/Jungley8/subconverter-ng/internal/generator"
+	"github.com/Jungley8/subconverter-ng/internal/localfile"
 	"github.com/Jungley8/subconverter-ng/internal/matcher"
 	"github.com/Jungley8/subconverter-ng/internal/parser"
 	"github.com/Jungley8/subconverter-ng/internal/shortlink"
@@ -113,7 +114,7 @@ func (s *Server) validateSubParams(q url.Values, precheckTargetSSRF bool) (*subP
 	}
 
 	cfgURL := strings.TrimSpace(q.Get("config"))
-	if cfgURL != "" && precheckTargetSSRF {
+	if cfgURL != "" && precheckTargetSSRF && localfile.IsHTTPURL(cfgURL) {
 		if err := validateHTTPTargetURL(cfgURL, s.cfg.Fetch.AllowPrivateIPs, s.cfg.Fetch.PrivateCIDRs()); err != nil {
 			return nil, fmt.Errorf("invalid config parameter: %s", config.RedactString(err.Error()))
 		}

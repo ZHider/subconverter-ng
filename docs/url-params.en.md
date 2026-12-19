@@ -81,7 +81,7 @@ The declared version also selects the sing-box config schema (from the official 
 |---|---|---|
 | `target` | Output target (see table above), defaults to `clash` | :material-check: |
 | `url` | Subscription link; separate multiple with `\|` (required). Raw node links (e.g. `vless://…`, `ss://…`) are also accepted directly, so a single node can be converted without a subscription | :material-check: |
-| `config` | External INI config URL (source of groups and rules); when omitted, the server's `default_config_url` is used (no groups/rules if that is unset either) | :material-check: |
+| `config` | External INI config as an http(s) URL or local file path (source of groups and rules); when omitted, the server's `default_config_url` is used (no groups/rules if that is unset either) | :material-check: |
 | `insert` | Whether to merge the server-side `insert_url` nodes; overrides the config default (see below) | :material-check: |
 | `include` | **Node-name allowlist regex**: keep only nodes whose name matches (alias `include_remarks`). Overrides the external INI `include_remarks`; an empty value does not override. The spec is a single regex; put multiple alternatives inside it (for example `(?i)(HK\|JP)`) | :material-check: |
 | `exclude` | **Node-name blocklist regex**: drop nodes whose name matches (alias `exclude_remarks`). Overrides the external INI `exclude_remarks`; an empty value does not override. Example: `(?i)(expired)\|(traffic)\|(website)` | :material-check: |
@@ -100,6 +100,9 @@ The declared version also selects the sing-box config schema (from the official 
 | `nocache` | When `1`, bypass this request's TTL cache and force a refetch | :material-check: |
 | `flushcache` | When `1`, clear the entire shared cache before handling this request (there is also a `GET /flushcache` endpoint) | :material-check: |
 | `check` | When `true`, return a JSON report of the conversion instead of the config (see below) | :material-check: |
+
+!!! note "External configs and local files"
+    A `config` value that is not an http(s) URL is read as a local file path. The same local-path form is accepted by `default_config_url`, `config_presets`, and the external `ruleset=` and `clash_rule_base=` entries in an INI config. Relative paths use the subconverter-ng process's current working directory as their base. Files are resolved to canonical paths (including symlinks), and the final target must be inside the current working directory tree. Files outside that tree and symlinks that resolve outside it are rejected.
 
 ## Node-processing parameters (apply to some targets)
 

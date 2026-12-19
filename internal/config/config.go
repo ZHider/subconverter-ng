@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Jungley8/subconverter-ng/internal/localfile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -126,10 +127,11 @@ type Config struct {
 	Insert         Insert    `yaml:"insert"`
 	Shortlink      Shortlink `yaml:"shortlink"`
 
-	// DefaultConfigURL is the remote external INI config (the &config=
-	// groups/rules source) used when a /sub request omits &config=. URL only.
-	// An explicit &config= param always wins. When set but the fetch fails,
-	// the request fails instead of silently falling back to an empty config.
+	// DefaultConfigURL is the external INI config (the &config= groups/rules
+	// source) used when a /sub request omits &config=. It may be an http(s) URL
+	// or a local path. An explicit &config= param always wins. When set but the
+	// fetch fails, the request fails instead of silently falling back to an
+	// empty config.
 	DefaultConfigURL string         `yaml:"default_config_url"`
 	ConfigPresets    []ConfigPreset `yaml:"config_presets"`
 }
@@ -259,9 +261,13 @@ func (c *Config) Validate() error {
 		}
 	}
 	if c.DefaultConfigURL != "" {
-		u, err := url.Parse(c.DefaultConfigURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
-			return fmt.Errorf("config: invalid default_config_url %q", c.DefaultConfigURL)
+		if localfile.IsHTTPURL(c.DefaultConfigURL) {
+			u, err := url.Parse(c.DefaultConfigURL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+				return fmt.Errorf("config: invalid default_config_url %q", c.DefaultConfigURL)
+			}
+		} else if strings.Contains(c.DefaultConfigURL, "://") {
+			return fmt.Errorf("config: invalid default_config_url %q: must be an http(s) URL or local file path", c.DefaultConfigURL)
 		}
 	}
 	if len(c.ConfigPresets) > 0 {
@@ -280,16 +286,20 @@ func (c *Config) Validate() error {
 			if rawURL == "" {
 				return fmt.Errorf("config: config_presets[%d] (%q) url cannot be empty", i, name)
 			}
-			u, err := url.Parse(rawURL)
-			if err != nil {
-				return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: %w", i, name, rawURL, err)
-			}
-			scheme := strings.ToLower(u.Scheme)
-			if scheme != "http" && scheme != "https" {
-				return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: must be http or https URL", i, name, rawURL)
-			}
-			if u.Hostname() == "" {
-				return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: missing host", i, name, rawURL)
+			if localfile.IsHTTPURL(rawURL) {
+				u, err := url.Parse(rawURL)
+				if err != nil {
+					return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: %w", i, name, rawURL, err)
+				}
+				scheme := strings.ToLower(u.Scheme)
+				if scheme != "http" && scheme != "https" {
+					return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: must be http or https URL", i, name, rawURL)
+				}
+				if u.Hostname() == "" {
+					return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: missing host", i, name, rawURL)
+				}
+			} else if strings.Contains(rawURL, "://") {
+				return fmt.Errorf("config: invalid config_presets[%d] (%q) url %q: must be an http(s) URL or local file path", i, name, rawURL)
 			}
 		}
 	}

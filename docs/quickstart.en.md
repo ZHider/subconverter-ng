@@ -66,12 +66,14 @@ Common flags:
 
 `subconverter-ng` parses subconverter's INI external config, is compatible with the mainstream **ACL4SSR** rules, and supports:
 
-- `ruleset=` — remote rule lists, plus inline rules like `[]GEOIP,CN` and `[]FINAL`
+- `ruleset=` — http(s) rule lists or files inside the current working directory, plus inline rules like `[]GEOIP,CN` and `[]FINAL`
 - `custom_proxy_group=` — backtick-separated groups (`select` / `url-test` / regex filters / `[]` group references)
 - `exclude_remarks=` / `include_remarks=` — node-name filtering
 - `exclude_protocol=` — exclude nodes by protocol or type (e.g. `hysteria2,tuic`)
 - `enable_rule_generator` / `overwrite_original_rules`
-- `clash_rule_base=` — custom Clash base template
+- `clash_rule_base=` — an http(s) custom Clash base template or a file inside the current working directory
+
+`config`, `default_config_url`, and `config_presets` also accept local paths. Every local resource is resolved through any symlinks before the final file is checked; it must remain inside the subconverter-ng process's current working directory tree.
 
 You can reuse your existing `config.init` as-is, no changes needed.
 

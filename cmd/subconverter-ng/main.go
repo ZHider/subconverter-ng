@@ -26,6 +26,7 @@ import (
 	"github.com/Jungley8/subconverter-ng/internal/convert"
 	"github.com/Jungley8/subconverter-ng/internal/fetch"
 	"github.com/Jungley8/subconverter-ng/internal/generator"
+	"github.com/Jungley8/subconverter-ng/internal/localfile"
 	"github.com/Jungley8/subconverter-ng/internal/server"
 	"github.com/Jungley8/subconverter-ng/internal/shortlink"
 )
@@ -174,19 +175,10 @@ func (f *cliFetcher) GetWithMeta(ctx context.Context, target string) ([]byte, ht
 		return f.stdinData, nil, nil
 	}
 
-	if strings.HasPrefix(target, "file://") {
-		path := strings.TrimPrefix(target, "file://")
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, nil, fmt.Errorf("read file %s: %w", path, err)
-		}
-		return data, nil, nil
-	}
-
-	// If target is not a URL, treat it as a local file path
-	isURL := strings.HasPrefix(strings.ToLower(target), "http://") || strings.HasPrefix(strings.ToLower(target), "https://")
-	if !isURL {
-		data, err := os.ReadFile(target)
+	// Any non-http(s) target is a local file. localfile enforces the current
+	// working-directory boundary after resolving the canonical path.
+	if !localfile.IsHTTPURL(target) {
+		data, err := localfile.Read(target)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read file %s: %w", target, err)
 		}
