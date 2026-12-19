@@ -39,7 +39,7 @@ func Read(target string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open working directory: %w", err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	// relativePath came from the canonical path. root additionally guarantees
 	// that no component can escape rootPath if the filesystem changes between
