@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
   id-token: write
 
 concurrency:
@@ -20,12 +19,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-
-      - name: Resolve image name
-        id: image
-        run: |
-          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
-          echo "name=ghcr.io/${owner}/subconverter-ng" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -47,50 +40,11 @@ jobs:
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
-      - name: Wait for the signed image
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          id=""
-          for _ in $(seq 1 120); do
-            id=$(gh run list --workflow=docker.yml --commit "$GITHUB_SHA" --limit 20 --json databaseId,headBranch \
-              -q ".[] | select(.headBranch == \"${GITHUB_REF_NAME}\") | .databaseId" | head -n 1)
-            if [ -n "$id" ]; then
-              break
-            fi
-            sleep 10
-          done
-          if [ -z "$id" ]; then
-            echo "no Docker workflow run for ${GITHUB_REF_NAME}" >&2
-            exit 1
-          fi
-          gh run watch "$id" --exit-status
-
-      - name: Verify the signed image
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          cosign verify "${{ steps.image.outputs.name }}:${version}" \
-            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/docker.yml@${GITHUB_REF}" \
-            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
-
-      # The bundled compose must run the image built from this tag, not main.
-      - name: Pin the bundled compose to this release
-        run: |
-          set -euo pipefail
-          test -z "$(git status --porcelain)"
-          image="${{ steps.image.outputs.name }}"
-          grep -Eq 'ghcr\.io/[^/]+/subconverter-ng:latest' docker-compose.yml
-          version="${GITHUB_REF_NAME#v}"
-          sed -E -i "s|ghcr\.io/[^/]+/subconverter-ng:latest|${image}:${version}|g" docker-compose.yml
-          ! grep -Eq 'ghcr\.io/[^/]+/subconverter-ng:latest' docker-compose.yml
-
-      # The compose pin makes the tree dirty; GoReleaser's validate pipe rejects that.
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           version: "v2.20.3"
-          args: release --clean --draft --skip=validate
+          args: release --clean --draft
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
