@@ -22,6 +22,12 @@ jobs:
         with:
           fetch-depth: 0  # need tags so `git describe` can resolve the version
 
+      - name: Resolve image name
+        id: image
+        run: |
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "name=ghcr.io/${owner}/subconverter-ng" >> "$GITHUB_OUTPUT"
+
       - name: Resolve version
         id: version
         run: |
@@ -43,7 +49,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
-          images: ghcr.io/jungley8/subconverter-ng
+          images: ${{ steps.image.outputs.name }}
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
@@ -76,7 +82,7 @@ jobs:
           build-args: |
             VERSION=${{ steps.version.outputs.value }}
           push: true
-          tags: ghcr.io/jungley8/subconverter-ng:staging-${{ github.sha }}
+          tags: ${{ steps.image.outputs.name }}:staging-${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
@@ -84,7 +90,7 @@ jobs:
           cache-to: type=gha,mode=max,ignore-error=true
 
       - name: Sign the image
-        run: cosign sign --yes --registry-referrers-mode=legacy "ghcr.io/jungley8/subconverter-ng@${{ steps.build.outputs.digest }}"
+        run: cosign sign --yes --registry-referrers-mode=legacy "${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}"
 
       - name: Promote the signed image tags
         run: |
@@ -101,7 +107,7 @@ jobs:
             fi
             tag="${ref##*:}"
             for attempt in 1 2 3; do
-              if crane tag "ghcr.io/jungley8/subconverter-ng@${digest}" "$tag"; then
+              if crane tag "${{ steps.image.outputs.name }}@${digest}" "$tag"; then
                 break
               fi
               if [ "$attempt" -eq 3 ]; then

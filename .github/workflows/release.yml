@@ -21,6 +21,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Resolve image name
+        id: image
+        run: |
+          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "name=ghcr.io/${owner}/subconverter-ng" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.27.x"
@@ -64,7 +70,7 @@ jobs:
       - name: Verify the signed image
         run: |
           version="${GITHUB_REF_NAME#v}"
-          cosign verify "ghcr.io/jungley8/subconverter-ng:${version}" \
+          cosign verify "${{ steps.image.outputs.name }}:${version}" \
             --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/docker.yml@${GITHUB_REF}" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
 
@@ -73,10 +79,11 @@ jobs:
         run: |
           set -euo pipefail
           test -z "$(git status --porcelain)"
-          grep -q 'ghcr.io/jungley8/subconverter-ng:latest' docker-compose.yml
+          image="${{ steps.image.outputs.name }}"
+          grep -Eq 'ghcr\.io/[^/]+/subconverter-ng:latest' docker-compose.yml
           version="${GITHUB_REF_NAME#v}"
-          sed -i "s|ghcr.io/jungley8/subconverter-ng:latest|ghcr.io/jungley8/subconverter-ng:${version}|g" docker-compose.yml
-          ! grep -q 'ghcr.io/jungley8/subconverter-ng:latest' docker-compose.yml
+          sed -E -i "s|ghcr\.io/[^/]+/subconverter-ng:latest|${image}:${version}|g" docker-compose.yml
+          ! grep -Eq 'ghcr\.io/[^/]+/subconverter-ng:latest' docker-compose.yml
 
       # The compose pin makes the tree dirty; GoReleaser's validate pipe rejects that.
       - name: Run GoReleaser
